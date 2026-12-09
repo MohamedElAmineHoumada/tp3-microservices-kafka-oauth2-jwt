@@ -1,0 +1,5 @@
+﻿target/
+.idea/
+*.iml
+*.log
+auth-service/keys/
