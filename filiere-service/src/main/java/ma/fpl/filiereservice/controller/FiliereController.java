@@ -1,8 +1,8 @@
 package ma.fpl.filiereservice.controller;
 
 import jakarta.validation.Valid;
-import ma.fpl.filiereservice.dto.RequestFiliereDto;
-import ma.fpl.filiereservice.dto.ResponseFiliereDto;
+import ma.fpl.filiereservice.dto.FiliereRequest;
+import ma.fpl.filiereservice.dto.FiliereResponse;
 import ma.fpl.filiereservice.service.FiliereService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -13,45 +13,36 @@ import java.util.List;
 @RequestMapping("/api/filieres")
 public class FiliereController {
 
-    private final FiliereService filiereService;
+    private final FiliereService service;
 
-    public FiliereController(FiliereService filiereService) {
-        this.filiereService = filiereService;
+    public FiliereController(FiliereService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public List<FiliereResponse> list() {
+        return service.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public FiliereResponse get(@PathVariable Long id) {
+        return service.findById(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseFiliereDto ajouter(
-            @Valid @RequestBody RequestFiliereDto dto) {
-
-        return filiereService.ajouter(dto);
+    public FiliereResponse create(@Valid @RequestBody FiliereRequest request) {
+        return service.create(request);
     }
 
     @PutMapping("/{id}")
-    public ResponseFiliereDto modifier(
-            @PathVariable Long id,
-            @Valid @RequestBody RequestFiliereDto dto) {
-
-        return filiereService.modifier(id, dto);
+    public FiliereResponse update(@PathVariable Long id, @Valid @RequestBody FiliereRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void supprimer(@PathVariable Long id) {
-
-        filiereService.supprimer(id);
-    }
-
-    @GetMapping("/{id}")
-    public ResponseFiliereDto afficherParId(
-            @PathVariable Long id) {
-
-        return filiereService.afficherParId(id);
-    }
-
-    @GetMapping
-    public List<ResponseFiliereDto> afficherToutes() {
-
-        return filiereService.afficherToutes();
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
     }
 }

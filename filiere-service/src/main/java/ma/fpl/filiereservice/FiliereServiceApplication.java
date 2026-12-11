@@ -9,5 +9,4 @@ public class FiliereServiceApplication {
     public static void main(String[] args) {
         SpringApplication.run(FiliereServiceApplication.class, args);
     }
-
 }
