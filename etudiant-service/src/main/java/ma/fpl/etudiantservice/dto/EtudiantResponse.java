@@ -1,6 +1,6 @@
 package ma.fpl.etudiantservice.dto;
 
-public record ResponseEtudiantDto(
+public record EtudiantResponse(
         Long id,
         String nom,
         String prenom,

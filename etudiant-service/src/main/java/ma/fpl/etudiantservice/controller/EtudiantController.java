@@ -1,8 +1,8 @@
 package ma.fpl.etudiantservice.controller;
 
 import jakarta.validation.Valid;
-import ma.fpl.etudiantservice.dto.RequestEtudiantDto;
-import ma.fpl.etudiantservice.dto.ResponseEtudiantDto;
+import ma.fpl.etudiantservice.dto.EtudiantRequest;
+import ma.fpl.etudiantservice.dto.EtudiantResponse;
 import ma.fpl.etudiantservice.service.EtudiantService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -13,45 +13,28 @@ import java.util.List;
 @RequestMapping("/api/etudiants")
 public class EtudiantController {
 
-    private final EtudiantService etudiantService;
+    private final EtudiantService service;
 
-    public EtudiantController(EtudiantService etudiantService) {
-        this.etudiantService = etudiantService;
-    }
+    public EtudiantController(EtudiantService service) { this.service = service; }
+
+    @GetMapping
+    public List<EtudiantResponse> list() { return service.findAll(); }
+
+    @GetMapping("/{id}")
+    public EtudiantResponse get(@PathVariable Long id) { return service.findById(id); }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEtudiantDto ajouter(
-            @Valid @RequestBody RequestEtudiantDto dto) {
-
-        return etudiantService.ajouter(dto);
+    public EtudiantResponse create(@Valid @RequestBody EtudiantRequest request) {
+        return service.create(request);
     }
 
     @PutMapping("/{id}")
-    public ResponseEtudiantDto modifier(
-            @PathVariable Long id,
-            @Valid @RequestBody RequestEtudiantDto dto) {
-
-        return etudiantService.modifier(id, dto);
+    public EtudiantResponse update(@PathVariable Long id, @Valid @RequestBody EtudiantRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void supprimer(@PathVariable Long id) {
-
-        etudiantService.supprimer(id);
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEtudiantDto afficherParId(
-            @PathVariable Long id) {
-
-        return etudiantService.afficherParId(id);
-    }
-
-    @GetMapping
-    public List<ResponseEtudiantDto> afficherToutes() {
-
-        return etudiantService.afficherTous();
-    }
+    public void delete(@PathVariable Long id) { service.delete(id); }
 }

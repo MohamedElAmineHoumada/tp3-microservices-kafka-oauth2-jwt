@@ -1,95 +1,77 @@
 package ma.fpl.etudiantservice.service;
 
-
-import ma.fpl.etudiantservice.clients.FiliereClient;
-import ma.fpl.etudiantservice.dto.FiliereDto;
-import ma.fpl.etudiantservice.dto.RequestEtudiantDto;
-import ma.fpl.etudiantservice.dto.ResponseEtudiantDto;
+import ma.fpl.etudiantservice.dto.EtudiantRequest;
+import ma.fpl.etudiantservice.dto.EtudiantResponse;
 import ma.fpl.etudiantservice.entities.Etudiant;
+import ma.fpl.etudiantservice.entities.FiliereSnapshot;
 import ma.fpl.etudiantservice.mapper.EtudiantMapper;
 import ma.fpl.etudiantservice.repository.EtudiantRepository;
+import ma.fpl.etudiantservice.repository.FiliereSnapshotRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @Service
+@Transactional
 public class EtudiantService {
 
-    private final EtudiantRepository etudiantRepository;
-    private final EtudiantMapper etudiantMapper;
-    private final FiliereClient filiereClient;
+    private final EtudiantRepository repository;
+    private final FiliereSnapshotRepository snapshots;
+    private final EtudiantMapper mapper;
 
-    public EtudiantService(EtudiantRepository etudiantRepository,
-                           EtudiantMapper etudiantMapper,
-                           FiliereClient filiereClient
-                           ) {
-
-        this.etudiantRepository = etudiantRepository;
-        this.etudiantMapper = etudiantMapper;
-        this.filiereClient = filiereClient;
+    public EtudiantService(EtudiantRepository repository,
+                           FiliereSnapshotRepository snapshots,
+                           EtudiantMapper mapper) {
+        this.repository = repository;
+        this.snapshots = snapshots;
+        this.mapper = mapper;
     }
 
-    private Etudiant trouverEtudiant(Long id) {
-
-        return etudiantRepository.findById(id)
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Etudnat introuvable : " + id
-                        )
-                );
+    @Transactional(readOnly = true)
+    public List<EtudiantResponse> findAll() {
+        return repository.findAll().stream().map(this::enrich).toList();
     }
 
-    public ResponseEtudiantDto ajouter(RequestEtudiantDto dto) {
-
-        FiliereDto filiereDto = filiereClient.getFiliere(dto.filiereId());
-
-        Etudiant etudiant = etudiantMapper.toEntity(dto);
-        Etudiant etudiantEnregistree = etudiantRepository.save(etudiant);
-
-        return etudiantMapper.toDto(etudiantEnregistree, filiereDto);
+    @Transactional(readOnly = true)
+    public EtudiantResponse findById(Long id) {
+        return enrich(get(id));
     }
 
-    public ResponseEtudiantDto modifier(Long id, RequestEtudiantDto dto) {
-
-        Etudiant etudiant = trouverEtudiant(id);
-
-        etudiantMapper.updateEntity(etudiant, dto);
-
-        Etudiant etudiantModifiee = etudiantRepository.save(etudiant);
-
-        FiliereDto filiereDto = filiereClient.getFiliere(dto.filiereId());
-
-        return etudiantMapper.toDto(etudiantModifiee, filiereDto);
+    public EtudiantResponse create(EtudiantRequest request) {
+        FiliereSnapshot filiere = activeFiliere(request.filiereId());
+        Etudiant saved = repository.save(mapper.toEntity(request));
+        return mapper.toDto(saved, mapper.toFiliereDto(filiere));
     }
 
-    public void supprimer(Long id) {
-
-        Etudiant e = trouverEtudiant(id);
-        etudiantRepository.delete(e);
+    public EtudiantResponse update(Long id, EtudiantRequest request) {
+        Etudiant etudiant = get(id);
+        FiliereSnapshot filiere = activeFiliere(request.filiereId());
+        mapper.updateEntity(etudiant, request);
+        return mapper.toDto(repository.save(etudiant), mapper.toFiliereDto(filiere));
     }
 
-    public ResponseEtudiantDto afficherParId(Long id) {
-
-        Etudiant etudiant = trouverEtudiant(id);
-        return etudiantMapper.toDto(etudiant, filiereClient.getFiliere(etudiant.getFiliereId()));
+    public void delete(Long id) {
+        repository.delete(get(id));
     }
 
-    public List<ResponseEtudiantDto> afficherTous() {
+    private Etudiant get(Long id) {
+        return repository.findById(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Etudiant introuvable : " + id));
+    }
 
-        return etudiantRepository.findAll()
-                .stream()
-                .map(etudiant -> {
-                    return new ResponseEtudiantDto(
-                            etudiant.getId(),
-                            etudiant.getNom(),
-                            etudiant.getPrenom(),
-                            etudiant.getCne(),
-                            filiereClient.getFiliere(etudiant.getFiliereId())
-                    );
-                })
-                .toList();
+    private FiliereSnapshot activeFiliere(Long filiereId) {
+        return snapshots.findById(filiereId)
+                .filter(FiliereSnapshot::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Filiere inconnue ou inactive : " + filiereId));
+    }
+
+    // Enrichissement : on lit la projection même si la filière est inactive (historique conservé)
+    private EtudiantResponse enrich(Etudiant e) {
+        FiliereSnapshot f = snapshots.findById(e.getFiliereId()).orElse(null);
+        return mapper.toDto(e, mapper.toFiliereDto(f));
     }
 }
